@@ -1,24 +1,22 @@
 <!-- Copyright © 2026 Vant <sl_kevln@163.com> -->
 
-# Vant 工具命令入口
+# Vant · V CLI
 
 `@kevlns/v-cli`
 
-## 功能
+## 简介
 
 提供工具发现、插件路由、工程绑定、结构化能力执行和操作证据管理。
 
-## 环境要求
+## 安装
 
 Node.js 20 及以上；各工具的系统要求由插件清单和实际检测结果提供。
-
-## 安装
 
 ```sh
 npm install -g @kevlns/v-cli
 ```
 
-## 快速开始
+## 基本用法
 
 ```sh
 v-cli doctor
@@ -27,7 +25,7 @@ v-cli agent index --json
 v-cli agent docs
 ```
 
-## 使用说明
+## 功能
 
 ### 两种执行入口
 
@@ -169,9 +167,11 @@ skills/v-cli/references/project.md 从生成源和实际解析的插件清单生
 
 [架构规范](docs/registration-execution.md) · [身份矩阵](docs/execution-identities.md) · [协议解释](docs/provider-protocols.md) · [扩展与验证](docs/provider-development.md)
 
-LGPLv3（含 Vant 应用开发例外），见 [LICENSE](LICENSE)。问题反馈：[GitHub Issues](https://github.com/kevlns/v-cli/issues)。
+问题与缺陷可提交至 [GitHub Issues](https://github.com/kevlns/v-cli/issues)。
 
-## 开发与验证
+## 参考
+
+### 开发与验证
 
 ```sh
 npm ci
@@ -181,10 +181,10 @@ npm run test:package
 
 命令返回、结构校验、模拟测试与外部平台实际运行分别核验。发布版本和依赖以随包 `package.json` 为准。
 
-## 文档
+### 文档
 
 [Agent 调用规范](skills/v-cli/SKILL.md) · [文档规范](docs/documentation.md) · [执行身份与生命周期](docs/execution-identities.md) · [Provider 扩展与维护](docs/provider-development.md) · [Provider 协议解释](docs/provider-protocols.md) · [注册与执行架构](docs/registration-execution.md)
 
-## 许可与版权
+## 版权与许可
 
 本工具采用 [LGPLv3 及 Vant 应用开发例外](LICENSE)。Copyright © 2026 Vant <sl_kevln@163.com>。Vant 为工具集品牌；Figma、Unity、Steam、微信及其组件归各自权利人所有，第三方组件适用各自许可。

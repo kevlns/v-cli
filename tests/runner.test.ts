@@ -6,6 +6,7 @@ import path from "node:path";
 import { resolve } from "node:path";
 import { mapExitCode, runPluginBin } from "../src/core/runner";
 import { VERSION } from "../src/version";
+import { version } from "../package.json";
 
 const ECHO_BIN = resolve(__dirname, "fixtures", "bins", "echo-argv.mjs");
 
@@ -43,7 +44,7 @@ describe("runPluginBin（异步子进程运行器）", () => {
       V_CLI_PLUGIN_API: "1",
       V_CLI_INVOKED_BY: "v-cli",
     });
-    expect(VERSION).toBe("0.8.2");
+    expect(VERSION).toBe(version);
   });
 
   it("显式 env 覆盖注入值（overlay 语义）", async () => {

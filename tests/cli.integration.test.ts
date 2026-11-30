@@ -4,6 +4,8 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { dependencies, version } from "../package.json";
 
 const CLI = resolve(__dirname, "../dist/cli.mjs");
 const FIXTURE_ROOT = resolve(__dirname, "fixtures", "installed");
@@ -51,8 +53,8 @@ afterEach(() => {
 });
 
 describe("CLI 集成", () => {
-  it("--version 为 0.8.2", () => {
-    expect(run(["--version"], newHome()).trim()).toBe("0.8.2");
+  it("--version 与 package.json 一致", () => {
+    expect(run(["--version"], newHome()).trim()).toBe(version);
   });
 
   it("--help 列出内置命令与官方插件命令", () => {
@@ -89,7 +91,7 @@ describe("CLI 集成", () => {
     const xl = data.officialPlugins.find((o: { name: string }) => o.name === "xlmerge");
     expect(xl).toBeTruthy();
     expect(xl.status).toBe("available");
-    expect(xl.version).toBe("3.0.0");
+    expect(xl.version).toBe(dependencies["@kevlns/xlmerge"]);
     const unity = data.officialPlugins.find((o: { name: string }) => o.name === "unity");
     expect(unity).toBeTruthy();
     expect(unity.status).toBe(process.platform === "win32" ? "available" : "platform-mismatch");
@@ -110,7 +112,7 @@ describe("CLI 集成", () => {
     expect(official.map((r: { name: string }) => r.name).sort()).toEqual(["art", "figma", "ship", "unity", "xlmerge"]);
     const xl = official.find((r: { name: string }) => r.name === "xlmerge");
     expect(xl.status).toBe("available");
-    expect(xl.version).toBe("3.0.0");
+    expect(xl.version).toBe(dependencies["@kevlns/xlmerge"]);
     const unity = official.find((r: { name: string }) => r.name === "unity");
     expect(unity.status).toBe(process.platform === "win32" ? "available" : "platform-mismatch");
     if (process.platform === "win32") {
@@ -162,7 +164,7 @@ describe("CLI 集成：官方插件命令拦截与转发（fixture 注入）", (
     const out = run(["xlmerge", "detect"], newHome(), { V_CLI_PLUGIN_RESOLVE_FROM: FIXTURE_ROOT });
     const payload = JSON.parse(out.split("\n")[0]);
     expect(payload.env).toEqual({
-      V_CLI_HOST_VERSION: "0.8.2",
+      V_CLI_HOST_VERSION: version,
       V_CLI_PLUGIN_API: "1",
       V_CLI_INVOKED_BY: "v-cli",
     });
@@ -185,7 +187,7 @@ describe("CLI 集成：官方插件命令拦截与转发（fixture 注入）", (
     const home = newHome();
     const info = JSON.parse(run(["agent", "describe", "figma", "--json"], home));
     expect(info.package).toBe("@kevlns/figma-to-uprefab");
-    expect(info.version).toBe("0.3.1");
+    expect(info.version).toBe(dependencies["@kevlns/figma-to-uprefab"]);
     expect(info.status).toBe(process.platform === "win32" ? "available" : "platform-mismatch");
     const docs = JSON.parse(run(["agent", "docs", "figma", "--json"], home));
     expect(docs.package).toBe(info.package);
@@ -199,7 +201,7 @@ describe("CLI 集成：官方插件命令拦截与转发（fixture 注入）", (
     const config = JSON.parse(readFileSync(configPath, "utf-8"));
     const projectKey = home.replace(/\\/g, "/").toLowerCase();
     expect(config.projects[projectKey].uiSystem).toBe("UGUI");
-    expect(run(["figma", "--version"], home).trim()).toBe("0.3.1");
+    expect(run(["figma", "--version"], home).trim()).toBe(dependencies["@kevlns/figma-to-uprefab"]);
   });
 
   it.skipIf(process.platform === "win32")("figma 命令在非 win32 平台拒绝路由", () => {
@@ -280,6 +282,65 @@ describe("CLI 集成：信号转发（仅 POSIX；子进程收到 SIGTERM 并自
     },
     20000,
   );
+});
+
+describe("CLI 集成：管道输出", () => {
+  function outputCommand() {
+    const home = newHome();
+    writePlugin(home, "emit-output.mjs", `export default {
+      name: "emit-output", description: "Pipeline output fixture", apiVersion: 1,
+      register(program) {
+        program.argument("<code>").action(code => {
+          process.stdout.write("first line\\n" + "x".repeat(512 * 1024) + "\\nlast line\\n");
+          process.exitCode = Number(code);
+        });
+      }
+    };`);
+    return home;
+  }
+
+  it("完整消费管道时保留所有输出", () => {
+    const result = runWithStatus(["emit-output", "0"], outputCommand());
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(result.stdout).toBe("first line\n" + "x".repeat(512 * 1024) + "\nlast line\n");
+  });
+
+  it.each([0, 42])("下游提前关闭时保留动作退出码 %i", async code => {
+    const child = spawn(process.execPath, [CLI, "emit-output", String(code)], {
+      env: { ...process.env, V_CLI_HOME: outputCommand() },
+      timeout: 15000,
+    });
+    let firstOutput = "";
+    let diagnostic = "";
+    child.stdout.once("data", chunk => {
+      firstOutput = String(chunk);
+      child.stdout.destroy();
+    });
+    child.stderr.on("data", chunk => { diagnostic += String(chunk); });
+    const status = await new Promise<number | null>((resolve, reject) => {
+      child.once("close", resolve);
+      child.once("error", reject);
+    });
+    expect(firstOutput).toMatch(/^first line\n/);
+    expect(status).toBe(code);
+    expect(diagnostic).toBe("");
+  });
+
+  it.each([[0, 1], [42, 42]])("动作状态 %i 遇到非 EPIPE 写入错误退出 %i", (code, expected) => {
+    const home = outputCommand();
+    const preload = join(home, "inject-write-error.mjs");
+    writeFileSync(preload, `process.stdout._write = (_data, _encoding, done) => {
+      done(Object.assign(new Error("fixture output write failed"), { code: "EIO" }));
+    };`, "utf8");
+    const result = spawnSync(process.execPath, ["--import", pathToFileURL(preload).href, CLI, "emit-output", String(code)], {
+      env: { ...process.env, V_CLI_HOME: home },
+      encoding: "utf8",
+      timeout: 15000,
+    });
+    expect(result.status).toBe(expected);
+    expect(result.stderr).toContain("fixture output write failed");
+  });
 });
 
 describe("CLI 集成：agent 索引", () => {

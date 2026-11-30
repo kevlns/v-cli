@@ -69,6 +69,7 @@ async function main(): Promise<number> {
     // 注意：不在此声明全局 --json —— 避免 commander 吞掉子命令自有的 --json。
     // 全局前置 --json 已由 scanLeadingJson 在解析前消费进 ctx.json。
     .version(VERSION)
+    .exitOverride()
     .showHelpAfterError();
 
   // AI Agent 快速开始：位于内置帮助末尾（"after" 只作用于顶层帮助，不泄漏到子命令）
@@ -102,7 +103,7 @@ async function main(): Promise<number> {
     if (cmd.hidden) continue;
     // register 隔离：先在“悬挂”子命令上调用 register，成功后才挂上 program；
     // register 抛异常不会留下幽灵命令（--help 列表不受污染），也不阻断其他命令。
-    const sub = new Command(cmd.name).description(cmd.description);
+    const sub = new Command(cmd.name).description(cmd.description).exitOverride();
     try {
       cmd.register(sub, ctx);
       program.addCommand(sub);
@@ -133,12 +134,28 @@ async function main(): Promise<number> {
   }
 }
 
+const outputStreams = [process.stdout, process.stderr];
+let outputError: Error | undefined;
+
+function recordOutputError(error?: NodeJS.ErrnoException | null) {
+  if (error && error.code !== "EPIPE") outputError ??= error;
+}
+
+for (const stream of outputStreams) stream.on("error", recordOutputError);
+
+async function flushOutput(stream: NodeJS.WriteStream, message = "") {
+  if (!stream.writable) return;
+  await new Promise<void>(resolve => stream.write(message, error => {
+    recordOutputError(error);
+    resolve();
+  }));
+}
+
 async function exitAfterOutput(code: number) {
-  // 管道输出异步写入；先排空两路输出，再结束可能持有第三方句柄的 CLI。
-  await Promise.all([process.stdout, process.stderr].map(stream =>
-    new Promise<void>(resolve => {stream.write("", () => resolve());}),
-  ));
-  process.exit(code);
+  // 空写入排在已有输出之后；下游关闭管道时仍以动作结果决定退出码。
+  await Promise.all(outputStreams.map(stream => flushOutput(stream)));
+  if (outputError) await flushOutput(process.stderr, `[v-cli] 输出失败: ${outputError.message}\n`);
+  process.exit(code || (outputError ? 1 : 0));
 }
 main().then(
   (code) => exitAfterOutput(code),

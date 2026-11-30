@@ -4,8 +4,7 @@ description: 发现项目工具及技能，读取能力契约并执行结构化�
 ---
 <!-- Copyright © 2026 Vant <sl_kevln@163.com> -->
 
-
-# Vant 工具入口
+# Vant · V CLI
 
 在 Vant 会话的 shell 中，示例里的 `v-cli` 代表插件入口：PowerShell 写作 `node "$env:DSH_VANT_CLI"`，sh 写作 `node "$DSH_VANT_CLI"`。
 

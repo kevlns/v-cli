@@ -6,7 +6,7 @@
  * 流程：npm pack 生成 tgz → 在隔离临时 prefix 中做一次真实 `npm install --global`，
  * 官方依赖 xlmerge / u-cli-mod / figma-to-uprefab / ship-cli / art-workshop 由 registry
  * 正常解析安装 → 通过 npm 生成的 bin wrapper（非直接运行 dist/cli.mjs）执行 CLI，断言：
- *   - `--version` 为 0.8.2；
+ *   - `--version` 与 package.json 一致；
  *   - `plugin list --json` 报告 xlmerge available；unity 在 win32 为 available、
  *     非 win32 为 platform-mismatch；figma 同样遵循 Windows 平台门禁；
  *   - `agent index --json` / `agent describe --json` 暴露官方清单全量元数据
@@ -31,11 +31,12 @@ import { createHash } from "node:crypto";
 
 const ROOT = process.cwd();
 const IS_WIN = process.platform === "win32";
-const VERSION = "0.8.2";
-const ART_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).dependencies["@kevlns/art-workshop"];
-const XL_VERSION = "3.0.0";
-const UNITY_VERSION = "0.4.0";
-const FIGMA_VERSION = "0.3.1";
+const { version: VERSION, dependencies } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+const ART_VERSION = dependencies["@kevlns/art-workshop"];
+const XL_VERSION = dependencies["@kevlns/xlmerge"];
+const UNITY_VERSION = dependencies["@kevlns/u-cli-mod"];
+const FIGMA_VERSION = dependencies["@kevlns/figma-to-uprefab"];
+const SHIP_VERSION = dependencies["@kevlns/ship-cli"];
 const STREAM_CAP = 4000;
 
 const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
@@ -210,10 +211,10 @@ function smoke(filename) {
     }
     {
       const shipRows = JSON.parse(cliExpectOk(prefix, ["plugin", "list", "--json"], runOpts));
-      assert(shipRows.some(row => row.name === "ship" && row.status === "available" && row.version === "0.2.0"), "ship 没有被自动发现");
+      assert(shipRows.some(row => row.name === "ship" && row.status === "available" && row.version === SHIP_VERSION), "ship 没有被自动发现");
       const shipDesc = JSON.parse(cliExpectOk(prefix, ["agent", "describe", "ship", "--json"], runOpts));
       assert(hasFullMeta(shipDesc.commands?.find(c => c.path.join(" ") === "wx push")), "ship wx push 清单元数据不完整");
-      assert(cliExpectOk(prefix, ["ship", "--version"], runOpts).trim() === "0.2.0", "ship 路由未到真实插件");
+      assert(cliExpectOk(prefix, ["ship", "--version"], runOpts).trim() === SHIP_VERSION, "ship 路由未到真实插件");
       assert(cliExpectOk(prefix, ["ship", "wx", "push", "--help"], runOpts).includes("--version <text>"), "ship 上传参数与工具版本参数未解耦");
       console.log("[test:package] ship: 自动发现、完整清单、规范哈希、真实命令路由通过");
     }
