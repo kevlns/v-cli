@@ -7,8 +7,8 @@
  * 官方依赖 xlmerge / u-cli-mod / figma-to-uprefab / ship-cli / art-workshop 由 registry
  * 正常解析安装 → 通过 npm 生成的 bin wrapper（非直接运行 dist/cli.mjs）执行 CLI，断言：
  *   - `--version` 与 package.json 一致；
- *   - `plugin list --json` 报告 xlmerge available；unity 在 win32 为 available、
- *     非 win32 为 platform-mismatch；figma 同样遵循 Windows 平台门禁；
+ *   - `plugin list --json` 报告 xlmerge available；Unity 在 Windows 和 macOS 为 available、
+ *     Windows 和 macOS 提供 Unity 和 Figma 路由，其他平台报告 platform-mismatch；
  *   - `agent index --json` / `agent describe --json` 暴露官方清单全量元数据
  *     （arguments/options/output/exitCodes/safety）；
  *   - `agent docs` 逐字节输出安装包内 SKILL.md，`agent docs --json` 给出
@@ -16,7 +16,7 @@
  *   - `--help` / `agent --help` / `agent init --help` 中可发现 AI Agent 快速开始
  *     与推荐顺序（help 是 agent 的发现入口）；
  *   - `v-cli xlmerge --help` 路由成功且输出确属 xlmerge；
- *   - win32 上 `v-cli unity --version` 成功；非 win32 断言 fail-closed 平台不匹配。
+ *   - Windows 和 macOS 上 `v-cli unity --version` 成功，其他平台 断言 fail-closed 平台不匹配。
  *
  * 隔离：V_CLI_HOME 指向临时目录、cwd 为独立空工作目录、显式移除
  * V_CLI_PLUGIN_RESOLVE_FROM。不使用 shell 拼接（execFileSync/spawnSync 显式参数数组，
@@ -34,6 +34,7 @@ const IS_WIN = process.platform === "win32";
 const { version: VERSION, dependencies } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 const ART_VERSION = dependencies["@kevlns/art-workshop"];
 const XL_VERSION = dependencies["@kevlns/xlmerge"];
+const EDITOR_PLATFORM = ["win32","darwin"].includes(process.platform);
 const UNITY_VERSION = dependencies["@kevlns/u-cli-mod"];
 const FIGMA_VERSION = dependencies["@kevlns/figma-to-uprefab"];
 const SHIP_VERSION = dependencies["@kevlns/ship-cli"];
@@ -233,15 +234,15 @@ function smoke(filename) {
     );
     const unity = list.find((r) => r.source === "official" && r.name === "unity");
     assert(unity, "plugin list 缺少官方行 unity");
-    if (IS_WIN) {
+    if (EDITOR_PLATFORM) {
       assert(
         unity.status === "available" && unity.version === UNITY_VERSION,
-        `unity 状态 = ${unity.status}@${unity.version ?? "-"}（win32 期望 available@${UNITY_VERSION}）`,
+        `unity 状态 = ${unity.status}@${unity.version ?? "-"}（受支持平台期望 available@${UNITY_VERSION}）`,
       );
     } else {
       assert(
         unity.status === "platform-mismatch",
-        `unity 状态 = ${unity.status}（非 win32 期望 platform-mismatch）`,
+        `unity 状态 = ${unity.status}（非 受支持平台期望 platform-mismatch）`,
       );
     }
 
@@ -249,38 +250,38 @@ function smoke(filename) {
     const figma = list.find((r) => r.source === "official" && r.name === "figma");
     assert(figma, "plugin list 缺少官方行 figma");
     assert(figma.version === FIGMA_VERSION, "figma 版本与固定依赖不一致");
-    assert(figma.status === (IS_WIN ? "available" : "platform-mismatch"), "figma 平台门禁不符");
+    assert(figma.status === (EDITOR_PLATFORM ? "available" : "platform-mismatch"), "figma 平台门禁不符");
     const rows = JSON.parse(cliExpectOk(prefix, ["agent", "index", "--json"], runOpts));
     const figmaRow = rows.find((r) => r.type === "official" && r.name === "figma");
     const figmaDesc = JSON.parse(cliExpectOk(prefix, ["agent", "describe", "figma", "--json"], runOpts));
     assert(figmaDesc.package === "@kevlns/figma-to-uprefab", "figma 插件身份不符");
-    if (IS_WIN) {
+    if (EDITOR_PLATFORM) {
       assert(figmaRow?.metadataStatus === "full", "agent index figma 元数据不完整");
       assert(hasFullMeta(figmaDesc.commands?.find((c) => c.path.join(" ") === "build")), "agent describe figma build 元数据不完整");
     } else {
       assert(figmaRow?.status === "platform-mismatch", "agent index figma 应报告平台不匹配");
     }
-    if (IS_WIN) {
+    if (EDITOR_PLATFORM) {
       assert(cliExpectOk(prefix, ["figma", "--version"], runOpts).trim() === FIGMA_VERSION, "figma 路由版本不符");
       const figmaHelp = cliExpectOk(prefix, ["figma", "--help"], runOpts);
       assert(figmaHelp.includes("export") && figmaHelp.includes("contract"), "figma --help 未路由到插件");
     } else {
       const r = cliRun(prefix, ["figma", "--version"], runOpts);
-      assert(r.status !== 0 && /仅支持平台/.test(r.stderr ?? ""), "figma 应拒绝非 Windows 路由");
+      assert(r.status !== 0 && /仅支持平台/.test(r.stderr ?? ""), "figma 应拒绝不支持的平台 路由");
     }
     const xlRow = rows.find((r) => r.type === "official" && r.name === "xlmerge");
     assert(xlRow?.metadataStatus === "full", `agent index xlmerge metadataStatus = ${xlRow?.metadataStatus}（期望 full）`);
     const xlDetect = xlRow?.commands?.find((c) => c.path.join(" ") === "detect");
     assert(hasFullMeta(xlDetect), "agent index xlmerge detect 缺少 arguments/options/output/exitCodes/safety");
     const unRow = rows.find((r) => r.type === "official" && r.name === "unity");
-    if (IS_WIN) {
-      assert(unRow?.metadataStatus === "full", `agent index unity metadataStatus = ${unRow?.metadataStatus}（win32 期望 full）`);
+    if (EDITOR_PLATFORM) {
+      assert(unRow?.metadataStatus === "full", `agent index unity metadataStatus = ${unRow?.metadataStatus}（受支持平台期望 full）`);
       const unDoctor = unRow?.commands?.find((c) => c.path.join(" ") === "doctor");
       assert(hasFullMeta(unDoctor), "agent index unity doctor 缺少 arguments/options/output/exitCodes/safety");
     } else {
       assert(
         unRow?.metadataStatus === "minimal" && unRow?.status === "platform-mismatch",
-        `agent index unity metadataStatus = ${unRow?.metadataStatus}（非 win32 期望 minimal）`,
+        `agent index unity metadataStatus = ${unRow?.metadataStatus}（非 受支持平台期望 minimal）`,
       );
     }
 
@@ -296,7 +297,7 @@ function smoke(filename) {
     );
     const xlDescDetect = xlDesc.commands?.find((c) => c.path.join(" ") === "detect");
     assert(hasFullMeta(xlDescDetect), "agent describe xlmerge detect 缺少 arguments/options/output/exitCodes/safety");
-    if (IS_WIN) {
+    if (EDITOR_PLATFORM) {
       const unDesc = JSON.parse(cliExpectOk(prefix, ["agent", "describe", "unity", "--json"], runOpts));
       const unDescDoctor = unDesc.commands?.find((c) => c.path.join(" ") === "doctor");
       assert(hasFullMeta(unDescDoctor), "agent describe unity doctor 缺少 arguments/options/output/exitCodes/safety");
@@ -307,15 +308,15 @@ function smoke(filename) {
     assert(help.includes("resolve_xlsx_conflict.py"), "xlmerge --help 输出不像 xlmerge 的用法头");
     assert(!help.includes("安装后可用"), "xlmerge --help 落到了 v-cli 静态注册占位（未路由到插件）");
 
-    // 7) unity 路由：win32 成功；非 win32 fail-closed
-    if (IS_WIN) {
+    // 7) unity 路由：支持的桌面平台成功，其他平台拒绝路由
+    if (EDITOR_PLATFORM) {
       const ver = cliExpectOk(prefix, ["unity", "--version"], runOpts).trim();
       assert(ver === UNITY_VERSION, `unity --version = ${ver}（期望 ${UNITY_VERSION}）`);
     } else {
       const r = cliRun(prefix, ["unity", "--version"], runOpts);
       assert(
         r.status !== 0 && r.status !== null && /仅支持平台/.test(r.stderr ?? ""),
-        `非 win32 平台 unity 路由应当 fail-closed（退出码 ${r.status ?? "信号中断"}）；stderr: ${excerpt(r.stderr)}`,
+        `不支持的平台上 unity 路由应当 fail-closed（退出码 ${r.status ?? "信号中断"}）；stderr: ${excerpt(r.stderr)}`,
       );
     }
 
@@ -421,7 +422,7 @@ function smoke(filename) {
     const exportHelp=cliExpectOk(prefix,["agent","export","--help"],runOpts);
     assert(exportHelp.includes("--host") && exportHelp.includes("--directory"),"显式导出缺少宿主或目标");
 
-    return `test:package OK — ${filename} 真实全局安装后 wrapper 冒烟全绿：--version=${version}，xlmerge@${XL_VERSION} available，unity@${UNITY_VERSION} / figma@${FIGMA_VERSION} ${IS_WIN ? "available" : "platform-mismatch（fail-closed 已断言）"}，agent docs sha256=${sha256(installedDocs).slice(0, 12)}…，help 发现 AI Agent 快速开始`;
+    return `test:package OK — ${filename} 真实全局安装后 wrapper 冒烟全绿：--version=${version}，xlmerge@${XL_VERSION} available，unity@${UNITY_VERSION} / figma@${FIGMA_VERSION} ${EDITOR_PLATFORM ? "available" : "platform-mismatch（fail-closed 已断言）"}，agent docs sha256=${sha256(installedDocs).slice(0, 12)}…，help 发现 AI Agent 快速开始`;
   } finally {
     try {
       fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });

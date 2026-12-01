@@ -589,7 +589,7 @@ export function createFigmaProvider(deps: FigmaProviderDeps): CapabilityProvider
   return {
     id: FIGMA_PROVIDER_ID,
     version: FIGMA_PROVIDER_VERSION,
-    description: "Figma staging 离线契约校验与只读诊断（Windows-first；不联网、不触碰凭据与生产资产）",
+    description: "Figma staging 离线契约校验与只读诊断（Windows、macOS；不联网、不触碰凭据与生产资产）",
     binding: figmaBindingContract,
     defaultBinding: (project) => {
       const warnings: string[] = [];

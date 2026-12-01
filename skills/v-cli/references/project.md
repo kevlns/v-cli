@@ -20,7 +20,7 @@
 
 ### 核心约定（v-cli 本体）
 
-- 环境要求 Node.js >= 20；v-cli 版本 @kevlns/v-cli@1.0.0
+- 环境要求 Node.js >= 20；v-cli 版本 @kevlns/v-cli@1.0.1-macos.20261201.1
 - 命令分三类：builtin（内置）、local（~/.vant/tools/v-cli/commands/ 下的本地插件）、official（官方插件白名单）；
 - 单个命令的完整元数据用 `v-cli agent describe <命令名> --json` 查看
 - AI Agent 引导文档：`v-cli agent docs` 输出运行技能入口（`--json` 含 sha256/content）；
@@ -44,7 +44,7 @@
 
 ### @kevlns/art-workshop — 命令 `v-cli art …`
 
-**版本**：1.0.0
+**版本**：1.0.1-macos.20261201.1
 **描述**：管理图片、视频与 Spine 骨骼动画制作。
 **平台**：win32, linux, darwin
 
@@ -255,9 +255,9 @@
 - `v-cli art spine capture --input <file>` 使用 WebGL 捕获指定姿势的 PNG 和对照图
 ### @kevlns/figma-to-uprefab — 命令 `v-cli figma …`
 
-**版本**：1.0.0
+**版本**：1.0.1-macos.20261201.1
 **描述**：将 Figma 标记画板导出为源数据和图片，通过 Unity 转换器生成 UGUI 预制体。
-**平台**：win32（仅 Windows 主机可用；非 Windows 上 v-cli 会拒绝路由）
+**平台**：win32, darwin
 
 **何时使用**：导出 Figma 标记画板，校验源清单与图片，在 Unity 中生成暂存 UGUI 预制体；不将产物直接转入运行时目录或写入 UIConfig。
 
@@ -302,11 +302,11 @@
 - `v-cli ship wx open <target>` 在浏览器打开微信公众平台后台。
 ### @kevlns/u-cli-mod — 命令 `v-cli unity …`
 
-**版本**：1.0.0
+**版本**：1.0.1-macos.20261201.1
 **描述**：按 Unity Editor 精确版本定位工具链，校验和安装 com.unity.pipeline，并执行工程命令。
-**平台**：win32（仅 Windows 主机可用；非 Windows 上 v-cli 会拒绝路由）
+**平台**：win32, darwin
 
-**何时使用**：用于 Windows 的 Unity 2022 工程诊断、精确版本路由、已校验工具下载、事务式安装及明确绑定工程的 Pipeline 调用。
+**何时使用**：用于 Windows 与 macOS 的 Unity 2022 工程诊断、精确版本路由、已校验工具下载、事务式安装及明确绑定工程的 Pipeline 调用。
 
 **操作指南**：`v-cli agent docs unity`（插件包内 清单声明的 SKILL.md）
 **实时参数/命令**：`v-cli agent describe unity --json`
@@ -320,7 +320,7 @@
 - `v-cli unity cache clean [options]` 清理下载缓存与生成的适配包
 ### @kevlns/xlmerge — 命令 `v-cli xlmerge …`
 
-**版本**：4.0.0
+**版本**：4.0.1-macos.20261201.1
 **描述**：处理 Git 中的 Excel 三方冲突，支持 Agent 根据项目规则裁决并写回，也支持浏览器逐项审阅。
 **平台**：darwin, linux, win32
 

@@ -2168,7 +2168,7 @@ export function createUnityProvider(deps: UnityProviderDeps): CapabilityProvider
   return {
     id: UNITY_PROVIDER_ID,
     version: UNITY_PROVIDER_VERSION,
-    description: "Unity 工程（Windows-first）：体检、Editor 状态、重编译与测试的异步触发/状态/取消",
+    description: "Unity 工程（Windows、macOS）：体检、Editor 状态、重编译与测试的异步触发/状态/取消",
     binding: unityBindingContract,
     defaultBinding: (project: ProjectRoot) => {
       const warnings: string[] = [];

@@ -16,6 +16,8 @@ Node.js 20 及以上；各工具的系统要求由插件清单和实际检测结
 npm install -g @kevlns/v-cli
 ```
 
+Unity 和 Figma 工具支持 Windows 与 macOS。通过工具发现入口查询本机安装版本、能力和配套指南。
+
 ## 基本用法
 
 ```sh
