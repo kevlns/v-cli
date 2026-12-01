@@ -82,7 +82,7 @@ query.json 应包含完整的 handle 字段；不要手工伪造。每次查询�
 
 ### 美术工坊
 
-先读取 `v-cli agent docs art`。同一 art 工具提供 `image` 与 `video` 两个独立二级通道：图片负责风格、图片任务、生成编辑与定版；视频负责剧本、镜头、生成、成片与精修。v-cli art provider 负责结构化路由和执行证据，不维护第二份图片或视频业务实现。
+先读取 `v-cli agent docs art`。美术工坊提供 `image`、`video` 和 `spine`。图片负责风格、生成编辑与定版，视频负责剧本、镜头、成片与精修，Spine 负责拆件、骨架和动作资源。v-cli 负责路由和执行证据。
 
 图片使用 `v-cli art image ...` 与 `art.image-*` 能力，原有图片命令和 `art.*` 能力保留兼容。视频使用 `v-cli art video ...` 与 `art.video-*` 能力，请求内容通过工程内 JSON 文件传入；视频模型配置与数据分别归 `.vant/config/video.json`、`.vant/video`。写动作保留稳定操作身份和未知结果屏障，不能通过换通道或新 ID 重投相同未决请求。视频需要带该通道的 art-workshop 包及 Node.js 22.13 以上运行时。
 
@@ -90,6 +90,8 @@ query.json 应包含完整的 handle 字段；不要手工伪造。每次查询�
 v-cli art image config show
 v-cli art image agent index
 v-cli art image config validate
+v-cli art video describe
+v-cli art video media status
 v-cli capability list --provider art --json
 v-cli capability describe art.run-status --json
 v-cli capability describe art.run-resume --json
@@ -97,7 +99,7 @@ v-cli capability describe art.run-resume --json
 
 原运行查询、取消、恢复通过 art.run-status/run-cancel/run-resume 传入原 handle。丢失启动回执用 art.run-recover 查唯一原登记；恢复不是重新生成。动态参考先分析，配置/引用变化重新预演；产品只有生成与定版两阶段。
 
-远程图片用 art 协议适配器，当前为 DashScope；视觉分析连接独立。模型可发现不等于已启用、已适配或账号有权调用。认证只从受控连接注入，不放入工程、输入文件、argv 或日志。详细限制由 art 的随包指南负责。
+远程图片使用 DashScope 或 OpenAI Images 协议，视觉分析使用独立连接。视频远程连接支持 MiniMax、火山方舟、百炼和 PackyAPI。使用 `v-cli art video settings get` 查看现有选择，按 `{id,modes}` 启用该模型支持的生成方式；`describe` 返回可用能力与参数。FFmpeg 与 ffprobe 由美术工坊检测及按需安装。认证由宿主从受控连接注入，详细能力见 art 的随包指南。
 
 ### 其他官方插件
 

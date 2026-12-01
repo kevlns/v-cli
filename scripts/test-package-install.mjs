@@ -208,6 +208,17 @@ function smoke(filename) {
       assert(settings.file === artConfig && settings.paths.workspace === work, "美术工坊未使用同一份外部本地配置");
       const index = JSON.parse(cliExpectOk(prefix, ["art", "agent", "index"], runOpts));
       assert(index.modules.some(module => module.name === "edit"), "美术工坊原生模块发现失败");
+      const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number);
+      if (nodeMajor > 22 || (nodeMajor === 22 && nodeMinor >= 13)) {
+        const video = JSON.parse(cliExpectOk(prefix, ["art", "video", "describe"], runOpts));
+        const connection = video.settingsSchema?.properties?.connections?.items?.properties;
+        const generationModes = connection?.models?.items?.properties?.modes?.items?.enum;
+        assert(JSON.stringify(generationModes) === JSON.stringify(["text", "boundary", "reference"]),
+          "安装版视频路由未读到可配置的生成方式");
+        assert(!Object.hasOwn(connection, "group"), "安装版视频路由仍暴露废弃设置");
+        const media = JSON.parse(cliExpectOk(prefix, ["art", "video", "media", "status"], runOpts));
+        assert(typeof media.available === "boolean" && typeof media.status === "string", "安装版视频媒体检测路由失败");
+      }
       console.log("[test:package] art: 自动发现、生成与生命周期清单、规范哈希、帮助和外部配置路由通过");
     }
     {
