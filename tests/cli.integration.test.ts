@@ -11,6 +11,7 @@ const CLI = resolve(__dirname, "../dist/cli.mjs");
 const FIXTURE_ROOT = resolve(__dirname, "fixtures", "installed");
 const BROKEN_ROOT = resolve(__dirname, "fixtures", "broken");
 const repoRoot = resolve(__dirname, "..");
+const editorPlatform = process.platform === "win32" || process.platform === "darwin";
 const homes: string[] = [];
 
 function newHome(): string {
@@ -87,15 +88,15 @@ describe("CLI 集成", () => {
     expect(data.configWritable).toBe(true);
     expect(Array.isArray(data.officialPlugins)).toBe(true);
     expect(data.officialPlugins.length).toBe(5);
-    // 官方依赖已随 npm install 装入仓库 → 诚实 available（unity 非 win32 为 platform-mismatch）
+    // Unity 官方包在 Windows 和 macOS 可用。
     const xl = data.officialPlugins.find((o: { name: string }) => o.name === "xlmerge");
     expect(xl).toBeTruthy();
     expect(xl.status).toBe("available");
     expect(xl.version).toBe(dependencies["@kevlns/xlmerge"]);
     const unity = data.officialPlugins.find((o: { name: string }) => o.name === "unity");
     expect(unity).toBeTruthy();
-    expect(unity.status).toBe(process.platform === "win32" ? "available" : "platform-mismatch");
-    if (process.platform === "win32") {
+    expect(unity.status).toBe(editorPlatform ? "available" : "platform-mismatch");
+    if (editorPlatform) {
       // 版本与实际解析到的包一致（开发期为本地联接的 u-cli-mod；干净安装为 lock 钉扎版本）
       const resolved = (JSON.parse(
         readFileSync(join(repoRoot, "node_modules", "@kevlns", "u-cli-mod", "package.json"), "utf-8"),
@@ -114,8 +115,8 @@ describe("CLI 集成", () => {
     expect(xl.status).toBe("available");
     expect(xl.version).toBe(dependencies["@kevlns/xlmerge"]);
     const unity = official.find((r: { name: string }) => r.name === "unity");
-    expect(unity.status).toBe(process.platform === "win32" ? "available" : "platform-mismatch");
-    if (process.platform === "win32") {
+    expect(unity.status).toBe(editorPlatform ? "available" : "platform-mismatch");
+    if (editorPlatform) {
       // 版本与实际解析到的包一致（开发期为本地联接的 u-cli-mod；干净安装为 lock 钉扎版本）
       const resolved = (JSON.parse(
         readFileSync(join(repoRoot, "node_modules", "@kevlns", "u-cli-mod", "package.json"), "utf-8"),
@@ -188,26 +189,28 @@ describe("CLI 集成：官方插件命令拦截与转发（fixture 注入）", (
     const info = JSON.parse(run(["agent", "describe", "figma", "--json"], home));
     expect(info.package).toBe("@kevlns/figma-to-uprefab");
     expect(info.version).toBe(dependencies["@kevlns/figma-to-uprefab"]);
-    expect(info.status).toBe(process.platform === "win32" ? "available" : "platform-mismatch");
+    expect(info.status).toBe(editorPlatform ? "available" : "platform-mismatch");
     const docs = JSON.parse(run(["agent", "docs", "figma", "--json"], home));
     expect(docs.package).toBe(info.package);
     expect(docs.content).toContain("name: figma");
   });
 
-  it.skipIf(process.platform !== "win32")("figma 配置命令原样转发项目与用户配置路径", () => {
+  it.skipIf(!editorPlatform)("figma 配置命令在 Windows 与 macOS 原样转发项目与用户配置路径", () => {
     const home = newHome();
     const configPath = join(home, "figma-config.json");
     run(["figma", "config", "init", "--project", home, "--config", configPath], home);
     const config = JSON.parse(readFileSync(configPath, "utf-8"));
-    const projectKey = home.replace(/\\/g, "/").toLowerCase();
+    const normalized = home.replace(/\\/g, "/");
+    const projectKey = process.platform === "win32" ? normalized.toLowerCase() : normalized;
     expect(config.projects[projectKey].uiSystem).toBe("UGUI");
     expect(run(["figma", "--version"], home).trim()).toBe(dependencies["@kevlns/figma-to-uprefab"]);
   });
 
-  it.skipIf(process.platform === "win32")("figma 命令在非 win32 平台拒绝路由", () => {
+  it.skipIf(editorPlatform)("figma 命令在 Linux 拒绝路由", () => {
     const r = runWithStatus(["figma", "--help"], newHome());
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain("仅支持平台 [win32]");
+    expect(r.stderr).toContain("仅支持平台 [win32, darwin]");
+    expect(r.stderr).toContain(`当前平台为 ${process.platform}`);
   });
 
   it.skipIf(process.platform === "win32")("unity 命令在非 win32 平台 fail-closed", () => {
