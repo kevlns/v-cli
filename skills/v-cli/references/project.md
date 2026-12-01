@@ -20,7 +20,7 @@
 
 ### 核心约定（v-cli 本体）
 
-- 环境要求 Node.js >= 20；v-cli 版本 @kevlns/v-cli@1.0.1-local.20261201.2
+- 环境要求 Node.js >= 20；v-cli 版本 @kevlns/v-cli@1.0.1-local.20261201.3
 - 命令分三类：builtin（内置）、local（~/.vant/tools/v-cli/commands/ 下的本地插件）、official（官方插件白名单）；
 - 单个命令的完整元数据用 `v-cli agent describe <命令名> --json` 查看
 - AI Agent 引导文档：`v-cli agent docs` 输出运行技能入口（`--json` 含 sha256/content）；
@@ -44,7 +44,7 @@
 
 ### @kevlns/art-workshop — 命令 `v-cli art …`
 
-**版本**：1.0.1-local.20261201.2
+**版本**：1.0.1-local.20261201.3
 **描述**：管理图片、视频与 Spine 骨骼动画制作。
 **平台**：win32, linux, darwin
 
@@ -203,8 +203,8 @@
 - `v-cli art image job migration-complete` 校验当前迁移草稿并完成配置迁移；input 为 {note}，不分析、不生成或定版
 - `v-cli art video describe [--input <file>]` 读取视频业务与输入契约
 - `v-cli art video snapshot [--input <file>]` 读取视频项目快照
-- `v-cli art video settings get [--input <file>]` 读取视频设置及CAS版本
-- `v-cli art video settings save --input <file> --operation <id>` 按expectedRevision保存视频设置
+- `v-cli art video settings get [--input <file>]` 读取视频连接的模型与生成方式以及设置版本
+- `v-cli art video settings save --input <file> --operation <id>` 按 expectedRevision 保存视频设置，远程模型需指定 id 与 modes
 - `v-cli art video settings presets h3 [--input <file>]` 读取H3视频模型预设
 - `v-cli art video runtime status [--input <file>]` 核对本地视频运行时状态
 - `v-cli art video runtime start [--input <file>] --operation <id>` 显式启动本地视频运行时
