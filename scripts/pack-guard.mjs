@@ -5,7 +5,7 @@
  *
  * 步骤：npm pack --dry-run --json（身份/文件清单）→ 真实 npm pack → tar 解列复核，
  * 断言：包身份与版本符合 package.json、必需文件齐全、禁止内容（src/tests/scripts/
- * 配置/源码/压缩包/node_modules）不出现、五个官方依赖精确固定、engines.node >= 20。
+ * 配置/源码/压缩包）不出现、仅携带锁文件标记的依赖、五个官方依赖精确固定、engines.node >= 20。
  * 任何断言失败 → 非零退出。
  */
 import { execFileSync, spawnSync } from "node:child_process";
@@ -31,17 +31,27 @@ const REQUIRED_FILES = [
   "docs/provider-development.md",
   "LICENSE",
   "package.json",
+  "node_modules/@kevlns/u-cli-mod/package.json",
+  "node_modules/@kevlns/u-cli-mod/dist/cli.js",
+  "node_modules/@kevlns/u-cli-mod/v-cli.plugin.json",
 ];
 const FORBIDDEN_PREFIXES = [
   "src/",
   "tests/",
   "scripts/",
-  "node_modules/",
   "tsup.config",
   "vitest.config",
   "tsconfig.json",
-  ".tgz",
 ];
+
+function unexpectedFile(file, lockPackages) {
+  if (file.startsWith("node_modules/")) {
+    const parent = file.lastIndexOf("node_modules/") + "node_modules/".length;
+    const [pkg] = file.slice(parent).match(/^(?:@[^/]+\/)?[^/]+/) ?? [];
+    return !pkg || !lockPackages[file.slice(0, parent) + pkg]?.inBundle;
+  }
+  return file.endsWith(".tgz") || FORBIDDEN_PREFIXES.some((prefix) => file.startsWith(prefix));
+}
 
 const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
 
@@ -73,6 +83,7 @@ export function runPackGuard({ cwd = ROOT, keepTarball = false } = {}) {
   let tgzPath = null;
   let tarEntries = [];
   try {
+    const lockPackages = JSON.parse(fs.readFileSync(path.join(cwd, "package-lock.json"), "utf8")).packages;
     // 1) dry-run 身份 + 文件清单（--ignore-scripts：dist 已由 npm run build 产出，避免测试期重建竞态）
     const dryOut = npmExecFile(["pack", "--dry-run", "--json", "--ignore-scripts"], {
       cwd,
@@ -91,12 +102,8 @@ export function runPackGuard({ cwd = ROOT, keepTarball = false } = {}) {
         errors.push(`dry-run 缺少必需文件: ${required}`);
       }
     }
-    for (const forbidden of FORBIDDEN_PREFIXES) {
-      const hit = dryPaths.find((p) => p.startsWith(forbidden));
-      if (hit) {
-        errors.push(`dry-run 出现禁止内容: ${hit}`);
-      }
-    }
+    const unexpectedDry = dryPaths.find((file) => unexpectedFile(file, lockPackages));
+    if (unexpectedDry) errors.push(`dry-run 出现禁止内容: ${unexpectedDry}`);
 
     // 2) 真实 pack（--ignore-scripts 同上；发布时 prepack 构建由 npm publish 保证）
     const packOut = npmExecFile(["pack", "--json", "--ignore-scripts"], { cwd, encoding: "utf-8" });
@@ -117,16 +124,12 @@ export function runPackGuard({ cwd = ROOT, keepTarball = false } = {}) {
       const entries = tar.stdout.split("\n").map((l) => l.trim()).filter(Boolean);
       tarEntries = entries;
       for (const required of REQUIRED_FILES) {
-        if (!entries.some((e) => e === `package/${required}` || e.endsWith(`/${required}`))) {
+        if (!entries.includes(`package/${required}`)) {
           errors.push(`tar 中缺少必需文件: ${required}`);
         }
       }
-      for (const forbidden of FORBIDDEN_PREFIXES) {
-        const hit = entries.find((e) => e.includes(forbidden));
-        if (hit) {
-          errors.push(`tar 中出现禁止内容: ${hit}`);
-        }
-      }
+      const unexpectedTar = entries.find((entry) => !entry.startsWith("package/") || unexpectedFile(entry.slice(8), lockPackages));
+      if (unexpectedTar) errors.push(`tar 中出现禁止内容: ${unexpectedTar}`);
     }
 
     // 4) 包内 package.json 复核（依赖精确固定 + engines + SDK exports）
@@ -135,6 +138,11 @@ export function runPackGuard({ cwd = ROOT, keepTarball = false } = {}) {
       errors.push(`tar -xOf package/package.json 失败: ${pkgOut.stderr || "未知"}`);
     } else {
       const inner = JSON.parse(pkgOut.stdout);
+      const unityName = "@kevlns/u-cli-mod";
+      const bundledUnity = JSON.parse(execFileSync("tar", ["-xOf", tarRel, `package/node_modules/${unityName}/package.json`], { cwd, encoding: "utf8" }));
+      if (!inner.bundleDependencies?.includes(unityName) || bundledUnity.name !== unityName || bundledUnity.version !== inner.dependencies[unityName]) {
+        errors.push(`包内 Unity 工具与声明不一致: ${bundledUnity.name}@${bundledUnity.version}`);
+      }
       const officialPackages = [
         "@kevlns/art-workshop", "@kevlns/ship-cli", "@kevlns/figma-to-uprefab",
         "@kevlns/xlmerge", "@kevlns/u-cli-mod",

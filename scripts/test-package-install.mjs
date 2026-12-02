@@ -4,8 +4,7 @@
  * test:package — 发布后安装冒烟测试（真实 npm 全局安装）。
  *
  * 流程：npm pack 生成 tgz → 在隔离临时 prefix 中做一次真实 `npm install --global`，
- * 官方依赖 xlmerge / u-cli-mod / figma-to-uprefab / ship-cli / art-workshop 由 registry
- * 正常解析安装 → 通过 npm 生成的 bin wrapper（非直接运行 dist/cli.mjs）执行 CLI，断言：
+ * 安装随包的 u-cli-mod 和 registry 上的其他官方依赖 → 通过 npm 生成的 bin wrapper 执行 CLI，断言：
  *   - `--version` 与 package.json 一致；
  *   - `plugin list --json` 报告 xlmerge available；Unity 在 Windows 和 macOS 为 available、
  *     Windows 和 macOS 提供 Unity 和 Figma 路由，其他平台报告 platform-mismatch；
@@ -176,7 +175,7 @@ function smoke(filename) {
   delete env.npm_config_prefix;
 
   try {
-    // 1) 真实 npm 全局安装进隔离 prefix（官方依赖从 registry 解析）
+    // 1) 真实 npm 全局安装进隔离 prefix
     console.log("[test:package] npm install --global --prefix（隔离）…");
     runNpm(
       ["install", "--global", "--prefix", prefix, "--no-audit", "--no-fund", path.join(ROOT, filename)],
@@ -185,7 +184,7 @@ function smoke(filename) {
     for (const dep of ["@kevlns/xlmerge", "@kevlns/u-cli-mod", "@kevlns/figma-to-uprefab", "@kevlns/ship-cli", "@kevlns/art-workshop"]) {
       assert(
         installedDepPath(prefix, dep),
-        `npm 全局安装后未能解析到官方依赖 ${dep}（registry 解析失败？）`,
+        `npm 全局安装后未能解析到官方依赖 ${dep}`,
       );
     }
 

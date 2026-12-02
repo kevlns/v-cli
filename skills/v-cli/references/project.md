@@ -20,7 +20,7 @@
 
 ### 核心约定（v-cli 本体）
 
-- 环境要求 Node.js >= 20；v-cli 版本 @kevlns/v-cli@1.0.1
+- 环境要求 Node.js >= 20；v-cli 版本 @kevlns/v-cli@1.0.2
 - 命令分三类：builtin（内置）、local（~/.vant/tools/v-cli/commands/ 下的本地插件）、official（官方插件白名单）；
 - 单个命令的完整元数据用 `v-cli agent describe <命令名> --json` 查看
 - AI Agent 引导文档：`v-cli agent docs` 输出运行技能入口（`--json` 含 sha256/content）；
@@ -302,7 +302,7 @@
 - `v-cli ship wx open <target>` 在浏览器打开微信公众平台后台。
 ### @kevlns/u-cli-mod — 命令 `v-cli unity …`
 
-**版本**：1.0.1
+**版本**：1.0.2
 **描述**：按 Unity Editor 精确版本定位工具链，校验和安装 com.unity.pipeline，并执行工程命令。
 **平台**：win32, darwin
 
