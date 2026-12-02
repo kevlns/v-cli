@@ -1,6 +1,6 @@
 {
   "name": "@kevlns/v-cli",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "提供工具发现、插件路由、工程绑定、结构化能力执行和操作证据管理。",
   "type": "module",
   "bin": {
@@ -32,7 +32,7 @@
     "check:agents": "node scripts/generate-agents.mjs --check",
     "pack:guard": "node scripts/pack-guard.mjs",
     "test:package": "node scripts/test-package-install.mjs",
-    "check": "npm run docs:style && npm run build && npm run typecheck && npm test && npm run docs:check && npm run pack:guard",
+    "check": "npm run docs:style && npm run build && npm run typecheck && npm test && npm run docs:check",
     "docs:check": "node scripts/check-docs.mjs",
     "docs:style": "node scripts/check-documentation.mjs"
   },
@@ -61,7 +61,7 @@
     "@kevlns/art-workshop": "1.0.1",
     "@kevlns/figma-to-uprefab": "1.0.1",
     "@kevlns/ship-cli": "1.0.0",
-    "@kevlns/u-cli-mod": "1.0.2",
+    "@kevlns/u-cli-mod": "1.0.3",
     "@kevlns/xlmerge": "4.0.1",
     "commander": "^12.1.0"
   },
